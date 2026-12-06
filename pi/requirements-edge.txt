@@ -1,0 +1,11 @@
+# Raspberry Pi edge inspection node (edge_inspection_node.py)
+opencv-python
+ultralytics
+numpy
+scipy
+requests
+flask
+flask-socketio
+python-socketio[client]
+adafruit-blinka
+adafruit-circuitpython-mlx90640

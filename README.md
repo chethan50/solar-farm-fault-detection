@@ -1,0 +1,68 @@
+# ☀️ Solar Guardian: AI Solar Farm Fault Detection
+
+> Built for the **L&T Techgium** challenge: an end-to-end system that finds faulty, dusty or overheating solar panels using a **Raspberry Pi with RGB + thermal cameras**, **ESP32 power sensors** on every panel string, and a **web dashboard** that turns detections into maintenance tickets.
+
+<p align="center">
+  <img src="docs/sample-captures/rgb_capture.jpg" width="32%" alt="RGB capture"/>
+  <img src="docs/sample-captures/thermal_capture.jpg" width="32%" alt="Thermal capture"/>
+  <img src="docs/sample-captures/panel_crop.jpg" width="32%" alt="Cropped panel"/>
+</p>
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Field
+    ESP[ESP32 + INA219<br/>voltage / current / power<br/>every 5 s]
+    PI[Raspberry Pi<br/>RGB camera + YOLO<br/>MLX90640 thermal]
+  end
+  subgraph Server[Solar Guardian server - Express + Socket.IO]
+    API[REST API]
+    WS[Live events]
+  end
+  DB[(PostgreSQL / Prisma)]
+  UI[React dashboard]
+  ESP -->|POST /api/panels/sensor-update| API
+  PI -->|RGB + thermal + fusion report| WS
+  API --> DB
+  WS --> DB
+  API --> UI
+  WS --> UI
+```
+
+1. **Electrical monitoring**: each ESP32 reads an INA219 sensor and posts voltage, current and power every 5 seconds. The server maps devices to panels. A panel shows **offline** when its sensor goes silent and **warning** when its share of the voltage drops below a healthy minimum.
+2. **Visual inspection (YOLO)**: a custom-trained YOLO model on the Pi finds every panel and any dust or soiling, then numbers and crops each panel (`P1`, `P2`, …).
+3. **Thermal inspection**: the MLX90640 (32×24) frame is checked for hotspots at three levels: mild (+6 °C), severe (+10 °C) and critical (+15 °C) above the mean. Hotspot area ratios are measured too. The node **learns a per-site thermal baseline** from 20 healthy scans, so it flags real deviations rather than sunny days.
+4. **Fusion and report**: RGB and thermal results are combined into a **health score (0–100)**, a priority, a root cause, an impact and a recommended action. A local LLM (Ollama `phi3:mini`) can write a plain-English report, with a rule-based fallback.
+5. **Operations dashboard**: live panel grid, scans with RGB/thermal images, alerts, analytics (power, efficiency by zone, fault trends), weather, technicians and **tickets** created from faults.
+
+## Tech stack
+
+| Layer | Technologies |
+|---|---|
+| Edge AI | Raspberry Pi, Python, OpenCV, Ultralytics YOLO, MLX90640 thermal camera, SciPy, Flask-SocketIO, Ollama |
+| Sensors | ESP32-WROOM / ESP32-C6, INA219, Arduino C++ |
+| Backend | Node.js, Express, TypeScript, Socket.IO, Prisma ORM, PostgreSQL (Neon) |
+| Frontend | React, Vite, TypeScript, Tailwind CSS, shadcn/ui, Recharts |
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/` | React dashboard: Dashboard, Panel Grid, Scans, Alerts, Analytics, Tickets, Technicians, Settings |
+| `server/` | Express API (`panels`, `solar-scans`, `faults`, `tickets`, `technicians`, `weather`, `analytics`), Socket.IO, Prisma schema and seed |
+| `pi/` | Raspberry Pi edge inspection node and laptop receiver ([details](pi/README.md)) |
+| `firmware/` | ESP32 + INA219 sketches (set your Wi-Fi and server IP before flashing) |
+| `docs/` | database tables, setup guide, sample captures |
+
+## Run it
+
+```bash
+npm install && (cd server && npm install)
+copy .env.example .env               # set DATABASE_URL (PostgreSQL) and VITE_API_URL
+copy server\.env.example server\.env
+cd server && npx prisma generate && npx prisma db push && npx prisma db seed && cd ..
+npm run dev:all                      # dashboard http://localhost:8080 · API http://localhost:3000
+```
+
+For the hardware, flash `firmware/*` to the ESP32 boards and start `pi/edge_inspection_node.py` on the Raspberry Pi (see [pi/README.md](pi/README.md)).
