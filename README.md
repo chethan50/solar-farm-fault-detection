@@ -1,6 +1,6 @@
 # ☀️ Solar Guardian: AI Solar Farm Fault Detection
 
-> Built for the **L&T Techgium** challenge: an end-to-end system that finds faulty, dusty or overheating solar panels using a **Raspberry Pi with RGB + thermal cameras**, **ESP32 power sensors** on every panel string, and a **web dashboard** that turns detections into maintenance tickets.
+> 🏆 **L&T Techgium: Semi-Finalist.** Built for drone-based inspection of solar farms: an end-to-end system that finds faulty, dusty or overheating solar panels using a **Raspberry Pi with RGB + thermal cameras**, **ESP32 power sensors** on every panel string, and a **web dashboard** that turns detections into maintenance tickets.
 
 <p align="center">
   <img src="docs/sample-captures/rgb_capture.jpg" width="32%" alt="RGB capture"/>
@@ -31,7 +31,7 @@ flowchart LR
 ```
 
 1. **Electrical monitoring**: each ESP32 reads an INA219 sensor and posts voltage, current and power every 5 seconds. The server maps devices to panels. A panel shows **offline** when its sensor goes silent and **warning** when its share of the voltage drops below a healthy minimum.
-2. **Visual inspection (YOLO)**: a custom-trained YOLO model on the Pi finds every panel and any dust or soiling, then numbers and crops each panel (`P1`, `P2`, …).
+2. **Visual inspection (YOLOv8)**: a custom YOLOv8 model, trained on **1,500+ self-collected and annotated images** and optimised for edge inference (320 px input, frame skipping), on the Pi finds every panel and any dust or soiling, then numbers and crops each panel (`P1`, `P2`, …).
 3. **Thermal inspection**: the MLX90640 (32×24) frame is checked for hotspots at three levels: mild (+6 °C), severe (+10 °C) and critical (+15 °C) above the mean. Hotspot area ratios are measured too. The node **learns a per-site thermal baseline** from 20 healthy scans, so it flags real deviations rather than sunny days.
 4. **Fusion and report**: RGB and thermal results are combined into a **health score (0–100)**, a priority, a root cause, an impact and a recommended action. A local LLM (Ollama `phi3:mini`) can write a plain-English report, with a rule-based fallback.
 5. **Operations dashboard**: live panel grid, scans with RGB/thermal images, alerts, analytics (power, efficiency by zone, fault trends), weather, technicians and **tickets** created from faults.
